@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Add reminder</title>
+  <meta name="theme-color" content="#6d5dfc">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .card { text-align: center; }
+    .bell { font-size: 2.6rem; line-height: 1; margin: 4px 0 10px; }
+    h1 { cursor: default; font-size: 1.5rem; margin: 0 0 8px; }
+    h1:hover { background: none; }
+    .steps { margin: 0 0 20px; color: var(--muted); font-size: 0.95rem; }
+    .steps b { color: var(--text); font-weight: 600; }
+    .help-close[disabled] { opacity: 0.5; }
+    .other { display: block; margin: 12px auto 0; }
+    .note { margin: 16px 0 0; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="bell">🔔</div>
+    <h1 id="heading">Add the reminder to your calendar</h1>
+    <p class="steps" id="steps">Tap <b>Add to Calendar</b>, then <b>Add</b>. When you're done, tap <b>✕</b> or <b>Done</b> to go back to your checklist.</p>
+    <button class="help-close" id="add" type="button" disabled>Getting it ready…</button>
+    <button class="clear other" id="other" type="button">Didn't work? Save the file instead</button>
+    <p class="note" id="note" hidden></p>
+  </main>
+
+  <script>
+    // The calendar event arrives in the address after the #, written by script.js
+    const ics = decodeURIComponent(location.hash.slice(1));
+    const addBtn = document.getElementById("add");
+    const note = document.getElementById("note");
+
+    function show(message) { note.textContent = message; note.hidden = false; }
+
+    if (!ics.startsWith("BEGIN:VCALENDAR")) {
+      document.getElementById("heading").textContent = "Nothing to add";
+      document.getElementById("steps").textContent = "Go back to your checklist and tap the 🔔 button again.";
+      addBtn.hidden = true;
+      document.getElementById("other").hidden = true;
+    } else {
+      prepare();
+    }
+
+    // The app's offline helper (sw.js) turns "reminder.ics?ics=..." into a real calendar file.
+    // This window is separate from the app, so it first makes sure the helper is running here too.
+    async function prepare() {
+      try {
+        if (!("serviceWorker" in navigator)) throw new Error("no helper");
+        await navigator.serviceWorker.register("sw.js");
+        await navigator.serviceWorker.ready;
+        if (!navigator.serviceWorker.controller) {
+          await new Promise((resolve, reject) => {
+            navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true });
+            setTimeout(() => reject(new Error("timed out")), 8000);
+          });
+        }
+        addBtn.disabled = false;
+        addBtn.textContent = "Add to Calendar";
+      } catch (e) {
+        addBtn.hidden = true;
+        show("This browser can't open the calendar directly. Tap the link above to save the file, then open it to add the event.");
+      }
+    }
+
+    addBtn.onclick = () => {
+      location.href = "reminder.ics?ics=" + encodeURIComponent(ics);
+    };
+
+    // Backup: share or download the .ics file. On iPhone choose "Save to Files",
+    // then open it in the Files app and tap "Add to Calendar".
+    document.getElementById("other").onclick = async () => {
+      const file = new File([ics], "reminder.ics", { type: "text/calendar" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); } catch (e) {}
+        show("Choose Save to Files, then open the file in the Files app and tap Add to Calendar.");
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = "reminder.ics";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      show("Open the downloaded file to add it to your calendar.");
+    };
+  </script>
+</body>
+</html>

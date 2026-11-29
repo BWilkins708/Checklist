@@ -1,6 +1,6 @@
 // Service worker: keeps a copy of the app so it opens and works offline.
 // Bump VERSION when you want installed copies to drop their old cache.
-const VERSION = "v9";
+const VERSION = "v10";
 const CACHE = "checklist-" + VERSION;
 
 const APP_FILES = [
@@ -41,6 +41,19 @@ self.addEventListener("fetch", (event) => {
   const isOwn = url.origin === self.location.origin;
   const isFont = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
   if (!isOwn && !isFont) return;
+
+  // Calendar reminders: "reminder.ics?ics=..." is answered here with the calendar event itself,
+  // as a real calendar file. iPhone only shows its "Add to Calendar" screen for a real file
+  // address like this, so the app makes one without needing a server.
+  if (isOwn && url.pathname.endsWith("/reminder.ics")) {
+    event.respondWith(new Response(url.searchParams.get("ics") || "", {
+      headers: {
+        "Content-Type": "text/calendar; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="reminder.ics"'
+      }
+    }));
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
