@@ -21,6 +21,13 @@ You can keep several lists:
 - **Reorder** lists by dragging their tabs (on a touch screen, press and hold first).
 - **Delete** the open list with **Delete list**.
 
+Reminders:
+
+- Tap **🔔 Set a reminder** under the progress bar, pick when the list needs to be done, and tap **Add to calendar**. This adds an event to your calendar with alerts **24, 4, 2 and 1 hour** before (alerts already in the past are skipped), so you're reminded even when the app is closed.
+- On iPhone/iPad, Apple's **Add to Calendar** screen opens. On other devices a `.ics` file downloads; open it to add the event.
+- The reminder button shows the due time and how long is left. It turns red within 4 hours and when the list is overdue, and gets crossed out once everything is ticked.
+- The calendar event doesn't update by itself. If you change or remove the due date, delete the old event in your calendar.
+
 The buttons next to "Updated …" at the top:
 
 - **Share** sends the open list as text, e.g. by Messages or email. On computers without sharing, it copies the list instead.

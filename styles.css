@@ -221,7 +221,7 @@ h1:hover { background: var(--row); }
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 
 .progress-bar {
@@ -646,3 +646,78 @@ footer {
   border-radius: 8px;
 }
 .toast button:hover { background: rgba(255, 255, 255, 0.1); }
+
+/* ---------- Due date and reminders ---------- */
+/* The "🔔 Set a reminder" / "Due Tue 1 Dec, 18:00 · in 2 days" button under the progress bar */
+.due-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--row);
+  border-radius: 99px;
+  transition: color 0.2s, background 0.2s;
+}
+.due-chip:hover { color: var(--text); background: var(--row-hover); }
+.due-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.due-chip.set {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.due-chip.soon,
+.due-chip.overdue {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.due-chip.finished {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.reminder-intro {
+  margin: 8px 0 18px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+.reminder-intro b { color: var(--text); font-weight: 600; }
+.reminder-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.reminder-input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--text);
+  background: var(--row);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  outline: none;
+  color-scheme: light dark;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.reminder-input:focus { border-color: var(--accent); }
+.reminder-error {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+}
+.reminder-error[hidden] { display: none; }
+.reminder-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.reminder-actions .clear[hidden] { visibility: hidden; display: inline; }
