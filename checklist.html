@@ -47,6 +47,7 @@
         <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
         <span class="count" id="count"></span>
       </div>
+      <button class="due-chip" id="dueChip" type="button"></button>
     </header>
 
     <form id="addForm" class="add-form">
@@ -70,6 +71,21 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
+  <dialog class="help reminder" id="reminder" aria-labelledby="reminderTitle">
+    <form id="reminderForm">
+      <h2 id="reminderTitle">Reminder</h2>
+      <p class="reminder-intro">When does this list need to be finished? Your calendar will alert you <b>24 hours</b>, <b>4 hours</b>, <b>2 hours</b> and <b>1 hour</b> before.</p>
+      <label class="reminder-label" for="dueInput">Due</label>
+      <input class="reminder-input" type="datetime-local" id="dueInput" required>
+      <p class="reminder-error" id="dueError" hidden>Pick a time in the future.</p>
+      <button class="help-close" type="submit">Add to calendar</button>
+      <div class="reminder-actions">
+        <button class="clear" type="button" id="removeDue">Remove due date</button>
+        <button class="clear" type="button" id="cancelDue">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="help" id="help" aria-labelledby="helpTitle">
     <h2 id="helpTitle">How to use Checklist</h2>
 
@@ -90,6 +106,14 @@
       <li><b>Rename</b> – tap the list's title.</li>
       <li><b>Reorder lists</b> – press and hold a tab, then drag it.</li>
       <li><b>Delete</b> – tap <b>Delete list</b> at the bottom.</li>
+    </ul>
+
+    <h3>Reminders</h3>
+    <ul>
+      <li><b>Set a due date</b> – tap <b>🔔 Set a reminder</b> under the progress bar, pick when the list needs to be done, then tap <b>Add to calendar</b>.</li>
+      <li>Your phone's calendar then alerts you <b>24, 4, 2 and 1 hour</b> before. Alerts work even when the app is closed.</li>
+      <li>On iPhone, tap <b>Add to Calendar</b> on the screen that opens. On a computer, open the downloaded file.</li>
+      <li><b>Changed the time?</b> Add it again, then delete the old event in your calendar. Removing a due date here doesn't remove the calendar event either.</li>
     </ul>
 
     <h3>Buttons at the top</h3>

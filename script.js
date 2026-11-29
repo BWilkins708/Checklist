@@ -52,7 +52,8 @@ function timeAgo(t) {
   return "on " + new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-setInterval(showUpdated, 60000); // re-word it every minute (60,000 ms)
+// Re-word "Updated …" and "Due … in 2 hours" every minute (60,000 ms)
+setInterval(() => { showUpdated(); renderDue(); }, 60000);
 
 // ---------- Save to the browser ----------
 // `changed` is false when nothing in the list itself changed (e.g. just switching lists),
@@ -166,6 +167,7 @@ function render() {
   document.getElementById("empty").style.display = items.length ? "none" : "block";
   document.getElementById("clearDone").style.visibility = done ? "visible" : "hidden";
   renderTabs(false); // keep the counts on the tabs up to date
+  renderDue();
 }
 
 function removeItem(i) {
@@ -512,12 +514,183 @@ document.getElementById("clearDone").onclick = () => {
   });
 };
 
+// ---------- Due date and calendar reminders ----------
+// Each list can have a due date (`due`, milliseconds since 1970). "Add to calendar" makes a
+// calendar event at that time with alerts 24, 4, 2 and 1 hour before. The phone's calendar
+// shows the alerts, so they arrive even when this app is closed.
+const ALERT_HOURS = [24, 4, 2, 1];
+const HOUR = 3600000;
+
+const dueChip = document.getElementById("dueChip");
+const reminder = document.getElementById("reminder");
+const dueInput = document.getElementById("dueInput");
+const dueError = document.getElementById("dueError");
+const removeDue = document.getElementById("removeDue");
+
+// e.g. "Tue 1 Dec, 18:00"
+function dueWords(t) {
+  return new Date(t).toLocaleString(undefined, {
+    weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"
+  });
+}
+
+// e.g. "in 3 hours", "in 2 days", "in 25 minutes"
+function timeUntil(t) {
+  const words = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const mins = Math.round((t - Date.now()) / 60000);
+  if (mins < 60) return words.format(Math.max(mins, 1), "minute");
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return words.format(hours, "hour");
+  return words.format(Math.round(hours / 24), "day");
+}
+
+function renderDue() {
+  const l = currentList();
+  dueChip.className = "due-chip";
+  if (!l.due) {
+    dueChip.textContent = "🔔 Set a reminder";
+    return;
+  }
+  const allDone = l.items.length && l.items.every(x => x.done);
+  const left = l.due - Date.now();
+  let text = "🔔 Due " + dueWords(l.due);
+  if (allDone) {
+    dueChip.classList.add("finished");
+  } else if (left <= 0) {
+    dueChip.classList.add("overdue");
+    text = "⚠️ Overdue · was due " + dueWords(l.due);
+  } else {
+    dueChip.classList.add(left <= 4 * HOUR ? "soon" : "set");
+    text += " · " + timeUntil(l.due);
+  }
+  dueChip.textContent = text;
+}
+
+// The date box wants local time written as "2026-12-01T18:00"
+function toInputValue(t) {
+  const d = new Date(t - new Date(t).getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0, 16);
+}
+
+dueChip.onclick = () => {
+  const l = currentList();
+  document.getElementById("reminderTitle").textContent = "Reminder for " + l.name;
+  // Suggest tomorrow at 6pm if no date is set yet
+  const suggestion = new Date(Date.now() + 24 * HOUR);
+  suggestion.setHours(18, 0, 0, 0);
+  dueInput.value = toInputValue(l.due || suggestion.getTime());
+  dueInput.min = toInputValue(Date.now());
+  dueError.hidden = true;
+  removeDue.hidden = !l.due;
+  reminder.showModal();
+};
+
+document.getElementById("cancelDue").onclick = () => reminder.close();
+reminder.onclick = (e) => { if (e.target === reminder) reminder.close(); }; // tap outside to close
+
+removeDue.onclick = () => {
+  reminder.close();
+  const l = currentList();
+  withUndo("Due date removed – delete the event in your calendar too", () => {
+    delete l.due;
+    save(); render();
+  });
+};
+
+document.getElementById("reminderForm").onsubmit = (e) => {
+  e.preventDefault();
+  const due = new Date(dueInput.value).getTime();
+  if (!due || due <= Date.now()) { dueError.hidden = false; return; }
+  const l = currentList();
+  l.due = due;
+  save(); render();
+  reminder.close();
+  openCalendarFile(l);
+};
+
+// ----- The calendar file (.ics) -----
+// Times are written in UTC, e.g. 20261201T180000Z, so every calendar reads them the same way.
+const icsTime = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+// Commas, semicolons, backslashes and new lines need escaping inside calendar text
+const icsText = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+
+// Calendar files want lines no longer than 75 bytes; longer ones continue on a line starting with a space
+function icsFold(line) {
+  const bytes = (s) => new TextEncoder().encode(s).length;
+  let out = "", part = "";
+  for (const ch of line) {
+    if (bytes(part + ch) > (out ? 74 : 75)) { out += (out ? "\r\n " : "") + part; part = ""; }
+    part += ch;
+  }
+  return out + (out ? "\r\n " : "") + part;
+}
+
+function makeIcs(l) {
+  const todo = l.items.filter(x => !x.done).map(x => "☐ " + x.text);
+  const link = location.origin + location.pathname;
+  const notes = (todo.length ? "Still to do:\n" + todo.join("\n") + "\n\n" : "") + "Open Checklist: " + link;
+
+  // Only alerts that are still in the future (no "24 hours before" if it's due in 3 hours)
+  const alarms = ALERT_HOURS.filter(h => l.due - h * HOUR > Date.now()).flatMap(h => [
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${icsText(`"${l.name}" is due in ${h} hour${h === 1 ? "" : "s"}`)}`,
+    `TRIGGER:-PT${h}H`,
+    "END:VALARM"
+  ]);
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Checklist//Reminders//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${l.id}-${l.due}@checklist`,
+    `DTSTAMP:${icsTime(Date.now())}`,
+    `DTSTART:${icsTime(l.due)}`,
+    `DTEND:${icsTime(l.due + 15 * 60000)}`,
+    `SUMMARY:${icsText("✅ Finish: " + l.name)}`,
+    `DESCRIPTION:${icsText(notes)}`,
+    `URL:${link}`,
+    ...alarms,
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ];
+  return lines.map(icsFold).join("\r\n") + "\r\n";
+}
+
+// iPhone and iPad: opening the file shows Apple's "Add to Calendar" screen.
+// Everywhere else: the file downloads, and opening it adds the event to your calendar app.
+function openCalendarFile(l) {
+  const ics = makeIcs(l);
+  const isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPads that say they're Macs
+  if (isApple) {
+    const url = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+    if (!window.open(url, "_blank")) location.href = url;
+    showToast("Tap “Add to Calendar” to save it");
+    return;
+  }
+  const name = (l.name.replace(/[\\/:*?"<>|]+/g, "").trim() || "Checklist") + " reminder.ics";
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  showToast("Open the downloaded file to add it");
+}
+
 // ---------- Share ----------
 // Sends the open list as text, e.g. by Messages or email. Where sharing isn't available
 // (most computers), it's copied so you can paste it instead.
 function listAsText(l) {
   const lines = l.items.map(x => (x.done ? "☑ " : "☐ ") + x.text);
-  return l.name + "\n\n" + (lines.length ? lines.join("\n") : "(nothing on it yet)");
+  const due = l.due ? "\nDue " + dueWords(l.due) + "\n" : "";
+  return l.name + "\n" + due + "\n" + (lines.length ? lines.join("\n") : "(nothing on it yet)");
 }
 
 document.getElementById("shareBtn").onclick = async () => {
@@ -621,7 +794,8 @@ document.getElementById("restoreFile").onchange = async (e) => {
       id: newId(),
       name: String(l.name || "Checklist"),
       items: l.items.map(x => ({ text: String(x.text), done: !!x.done })),
-      updated: Number(l.updated) || undefined
+      updated: Number(l.updated) || undefined,
+      due: Number(l.due) || undefined
     }));
     if (!restored.length) throw new Error("no lists");
   } catch (err) {
