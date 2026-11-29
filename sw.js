@@ -1,6 +1,6 @@
 // Service worker: keeps a copy of the app so it opens and works offline.
 // Bump VERSION when you want installed copies to drop their old cache.
-const VERSION = "v8";
+const VERSION = "v9";
 const CACHE = "checklist-" + VERSION;
 
 const APP_FILES = [
@@ -16,7 +16,10 @@ const APP_FILES = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_FILES)));
+  // cache: "reload" skips the phone's own short-term copy, so an update always gets the newest files
+  event.waitUntil(caches.open(CACHE).then((cache) =>
+    cache.addAll(APP_FILES.map((file) => new Request(file, { cache: "reload" })))
+  ));
   self.skipWaiting();
 });
 
@@ -42,7 +45,8 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: isOwn });
-      const fresh = fetch(req)
+      // For the app's own files, check with the website for a newer version each time
+      const fresh = fetch(isOwn ? new Request(req.url, { cache: "no-cache" }) : req)
         .then((res) => {
           if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
           return res;
