@@ -24,7 +24,7 @@ You can keep several lists:
 Reminders:
 
 - Tap **🔔 Set a reminder** under the progress bar, pick when the list needs to be done, and tap **Add to calendar**. This adds an event to your calendar with alerts **24, 4, 2 and 1 hour** before (alerts already in the past are skipped), so you're reminded even when the app is closed.
-- On iPhone/iPad, Apple's **Add to Calendar** screen opens. On other devices a `.ics` file downloads; open it to add the event.
+- On iPhone/iPad, a small Safari window opens (`add-reminder.html`): tap **Add to Calendar**, then **Add**, then **✕** to return. If that doesn't work, **Save the file instead** lets you save the `.ics` to Files and open it from there. On other devices a `.ics` file downloads; open it to add the event.
 - The reminder button shows the due time and how long is left. It turns red within 4 hours and when the list is overdue, and gets crossed out once everything is ticked.
 - The calendar event doesn't update by itself. If you change or remove the due date, delete the old event in your calendar.
 
@@ -59,5 +59,6 @@ When you change the code, bump `VERSION` at the top of `sw.js` so installed copi
 | `script.js` | How it works: adding, editing, reordering and saving items |
 | `index.html` | Sends visitors from the site's home address to `checklist.html` |
 | `manifest.webmanifest` | The app's name, icon and colours, so it can be installed |
-| `sw.js` | Keeps a copy of the app so it works offline |
+| `sw.js` | Keeps a copy of the app so it works offline, and turns reminders into calendar files |
+| `add-reminder.html` | The small page that hands a reminder to the iPhone's Calendar |
 | `icons/` | App icons for home screens and browser tabs |

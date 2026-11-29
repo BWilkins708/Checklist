@@ -661,16 +661,16 @@ function makeIcs(l) {
   return lines.map(icsFold).join("\r\n") + "\r\n";
 }
 
-// iPhone and iPad: opening the file shows Apple's "Add to Calendar" screen.
+// iPhone and iPad: add-reminder.html shows Apple's "Add to Calendar" screen.
 // Everywhere else: the file downloads, and opening it adds the event to your calendar app.
 function openCalendarFile(l) {
   const ics = makeIcs(l);
   const isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPads that say they're Macs
   if (isApple) {
-    const url = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+    // Opens add-reminder.html in a Safari window, which hands the event to the iPhone's Calendar
+    const url = "add-reminder.html#" + encodeURIComponent(ics);
     if (!window.open(url, "_blank")) location.href = url;
-    showToast("Tap “Add to Calendar” to save it");
     return;
   }
   const name = (l.name.replace(/[\\/:*?"<>|]+/g, "").trim() || "Checklist") + " reminder.ics";
